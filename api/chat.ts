@@ -6,7 +6,7 @@ type HistoryMessage = { role: "user" | "assistant"; text: string };
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (req.method !== "POST") return res.status(405).json({ error: "Method not allowed" });
   const key = process.env.GEMINI_API_KEY;
-  if (!key) return res.status(503).json({ error: "AI is not configured" });
+  if (!key) return res.status(503).json({ code: "MISSING_API_KEY", error: "AI is not configured" });
 
   try {
     const { message, profile, history = [], trainingMessages = [] } = req.body ?? {};
@@ -53,12 +53,16 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       }
     );
 
-    if (!response.ok) return res.status(502).json({ error: "AI provider request failed" });
+    if (!response.ok) {
+      console.error("Gemini provider error:", response.status, await response.text().catch(() => "Unable to read provider response"));
+      return res.status(502).json({ code: "PROVIDER_ERROR", status: response.status, error: "AI provider request failed" });
+    }
     const data = await response.json();
     const reply = data.candidates?.[0]?.content?.parts?.map((p: { text?: string }) => p.text || "").join("").trim();
-    if (!reply) return res.status(502).json({ error: "AI returned an empty reply" });
+    if (!reply) return res.status(502).json({ code: "EMPTY_REPLY", error: "AI returned an empty reply" });
     return res.status(200).json({ reply });
-  } catch {
-    return res.status(500).json({ error: "Unable to generate reply" });
+  } catch (error) {
+    console.error("ChatTwin API error:", error);
+    return res.status(500).json({ code: "INTERNAL_ERROR", error: "Unable to generate reply" });
   }
 }
