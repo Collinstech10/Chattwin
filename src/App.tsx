@@ -83,7 +83,8 @@ export default function App() {
       if (res.ok) { const data = await res.json(); setChat([...next,{role:"assistant",text:data.reply}]); setAiMode("ai"); }
       else throw new Error("AI endpoint unavailable");
     } catch {
-      setChat([...next,{role:"assistant",text:fallbackReply(profile,text)}]); setAiMode("demo");
+      setChat([...next,{role:"assistant",text:"I couldn't reach the AI service just now. Please try again in a moment."}]);
+      setAiMode("demo");
     } finally { setBusy(false); }
   }
   return <div className="app-shell">
