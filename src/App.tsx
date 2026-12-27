@@ -6,7 +6,7 @@ type Message = { date?: string; time?: string; sender: string; text: string };
 type Profile = { name: string; messages: number; avgWords: number; emoji: string[]; words: string[]; examples: string[]; style: string; };
 type ChatMessage = { role: "user" | "assistant"; text: string };
 
-const LINE = /^\[?(\d{1,2}\/\d{1,2}\/\d{2,4}),?\s+(\d{1,2}:\d{2}(?:\s?[ap]m)?)\]?\s+-\s+([^:]+):\s([\s\S]*)$/i;
+const LINE = /^\u200e?\[?(\d{1,4}[./-]\d{1,2}[./-]\d{2,4}),?\s+(\d{1,2}:\d{2}(?::\d{2})?(?:\s?[ap]\.?m\.?)?)\]?\s*(?:[-–—]\s*)?([^:]+):\s?([\s\S]*)$/i;
 const EMOJI = /[\p{Extended_Pictographic}]/gu;
 const STOP = new Set(["the","and","you","that","this","for","are","was","but","with","have","your","what","how","just","not","can","will","get","all","I'm","it's","me","my","to","of","in","a","is","on","it","be","we","do","so","if","at","as","or","i"]);
 
@@ -60,11 +60,12 @@ export default function App() {
     setBusy(true); setError(""); setFileName(file.name);
     try {
       const zip = await JSZip.loadAsync(file);
-      const txt = Object.values(zip.files).find(f=>!f.dir && f.name.toLowerCase().endsWith(".txt") && !f.name.startsWith("__MACOSX"));
+      const textFiles = Object.values(zip.files).filter(f=>!f.dir && f.name.toLowerCase().endsWith(".txt") && !f.name.split("/").some(part=>part==="__MACOSX" || part.startsWith("._")));
+      const txt = textFiles.find(f=>/(^|\/)_?chat\.txt$/i.test(f.name)) || textFiles.find(f=>/whatsapp.*chat.*\.txt$/i.test(f.name)) || textFiles[0];
       if (!txt) throw new Error("I couldn't find a WhatsApp .txt chat export inside this ZIP.");
       const raw = await txt.async("text");
       const parsed = parseChat(raw);
-      if (parsed.length < 5) throw new Error("This export format wasn't recognised. Export the chat from WhatsApp using 'Without media' and upload the ZIP again.");
+      if (parsed.length < 2) throw new Error("I found a text file, but couldn't recognise its WhatsApp message format. Upload the original WhatsApp chat export ZIP, not a renamed or extracted file.");
       const names = [...new Set(parsed.map(m=>m.sender))];
       if (names.length < 2) throw new Error("I found only one participant. The export needs messages from at least two people.");
       setMessages(parsed); setPeople(names); setSelected(names[1]); setProfile(profileFor(names[1],parsed)); setChat([]); setStage("chat");
