@@ -79,7 +79,7 @@ export default function App() {
     const text = draft.trim(); if (!text || !profile || busy) return;
     const next = [...chat,{role:"user" as const,text}]; setChat(next); setDraft(""); setBusy(true);
     try {
-      const res = await fetch("/api/chat",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({message:text,profile,history:chat.slice(-10)})});
+      const res = await fetch("/api/chat",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({message:text,profile,history:chat.slice(-12),trainingMessages:messages.slice(-180).filter(m=>m.text && !/^<(?:media omitted|sticker omitted)>$/i.test(m.text.trim()) && !/^(?:image omitted|video omitted|audio omitted|document omitted|sticker omitted)$/i.test(m.text.trim())).map(m=>({speaker:m.sender===selected?"twin":"conversation partner",text:m.text.slice(0,500)}))})});
       if (res.ok) { const data = await res.json(); setChat([...next,{role:"assistant",text:data.reply}]); setAiMode("ai"); }
       else throw new Error("AI endpoint unavailable");
     } catch {
