@@ -55,7 +55,7 @@ export default function App() {
   const [fileName,setFileName] = useState("");
   const [error,setError] = useState("");
   const [stage,setStage] = useState<"import"|"chat">("import");
-  const [aiMode,setAiMode] = useState<"ai"|"demo">("demo");
+  const [aiMode,setAiMode] = useState<"ai"|"error">("ai");
   const stats = useMemo(()=>({total:messages.length, people:people.length}),[messages,people]);
   useEffect(() => { try { localStorage.setItem("chattwin.savedTwins", JSON.stringify(twins)); } catch { /* storage unavailable */ } }, [twins]);
   useEffect(() => { if (!activeTwinId || !profile) return; setTwins(current => current.map(t => t.id === activeTwinId ? { ...t, name: profile.name, profile, messages, people, selected, chat, fileName } : t)); }, [activeTwinId, profile, messages, people, selected, chat, fileName]);
@@ -94,7 +94,7 @@ export default function App() {
       else throw new Error("AI endpoint unavailable");
     } catch {
       setChat([...next,{role:"assistant",text:"I couldn't reach the AI service just now. Please try again in a moment."}]);
-      setAiMode("demo");
+      setAiMode("error");
     } finally { setBusy(false); }
   }
   return <div className="app-shell">
@@ -137,7 +137,7 @@ export default function App() {
           </div>
           <aside className="profile-panel"><div className="panel-title">COMMUNICATION PROFILE <button title="Reanalyse" onClick={()=>changePerson(selected)}><RefreshCw size={14}/></button></div><div className="profile-person"><div className="profile-avatar"><UserRound size={23}/></div><h3>{profile?.name}</h3><span>Based on {profile?.messages.toLocaleString()} messages</span></div><div className="metric-row"><div><strong>{profile?.messages.toLocaleString()}</strong><small>Messages</small></div><div><strong>{profile?.avgWords}</strong><small>Avg. words</small></div></div><div className="profile-section"><label>TEXTING STYLE</label><p>{profile?.style}.</p></div><div className="profile-section"><label>FREQUENT WORDS</label><div className="chips">{profile?.words.map(w=><span key={w}>{w}</span>)}</div></div><div className="profile-section"><label>GO-TO EMOJIS</label><div className="emoji-list">{profile?.emoji.length?profile.emoji.join("  "):"No strong emoji pattern found"}</div></div><div className="profile-section"><label>CHAT PARTICIPANT</label><select value={selected} onChange={e=>changePerson(e.target.value)}>{people.map(p=><option key={p}>{p}</option>)}</select></div><div className="profile-foot"><Check size={14}/> Profile generated from your export</div></aside>
         </div>
-        <div className="mode-note"><Sparkles size={14}/>{aiMode==="ai"?"Gemini-powered replies are enabled.":"Demo replies are active. Add GEMINI_API_KEY in Vercel to enable AI-powered responses."}</div>
+        <div className="mode-note"><Sparkles size={14}/>{aiMode==="ai"?"Gemini-powered replies are enabled.":"Gemini is temporarily unavailable. Please try again in a moment."}</div>
       </section>}
     </main>
   </div>;
