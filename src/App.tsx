@@ -1,10 +1,11 @@
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import JSZip from "jszip";
 import { ArrowUp, AudioLines, Check, ChevronDown, FileArchive, Heart, LoaderCircle, LockKeyhole, MessageCircle, Plus, RefreshCw, ShieldCheck, Sparkles, Upload, UserRound, WandSparkles } from "lucide-react";
 
 type Message = { date?: string; time?: string; sender: string; text: string };
 type Profile = { name: string; messages: number; avgWords: number; emoji: string[]; words: string[]; examples: string[]; style: string; };
 type ChatMessage = { role: "user" | "assistant"; text: string };
+type SavedTwin = { id: string; name: string; profile: Profile; messages: Message[]; people: string[]; selected: string; chat: ChatMessage[]; fileName: string; };
 
 const LINE = /^\u200e?\[?(\d{1,4}[./-]\d{1,2}[./-]\d{2,4}),?\s+(\d{1,2}:\d{2}(?::\d{2})?(?:\s?[ap]\.?m\.?)?)\]?\s*(?:[-–—]\s*)?([^:]+):\s?([\s\S]*)$/i;
 const EMOJI = /[\p{Extended_Pictographic}]/gu;
@@ -42,6 +43,8 @@ function fallbackReply(profile: Profile, input: string) {
 
 export default function App() {
   const fileRef = useRef<HTMLInputElement>(null);
+  const [twins,setTwins] = useState<SavedTwin[]>(() => { try { return JSON.parse(localStorage.getItem("chattwin.savedTwins") || "[]"); } catch { return []; } });
+  const [activeTwinId,setActiveTwinId] = useState<string|null>(null);
   const [messages,setMessages] = useState<Message[]>([]);
   const [profile,setProfile] = useState<Profile|null>(null);
   const [people,setPeople] = useState<string[]>([]);
@@ -54,6 +57,11 @@ export default function App() {
   const [stage,setStage] = useState<"import"|"chat">("import");
   const [aiMode,setAiMode] = useState<"ai"|"demo">("demo");
   const stats = useMemo(()=>({total:messages.length, people:people.length}),[messages,people]);
+  useEffect(() => { try { localStorage.setItem("chattwin.savedTwins", JSON.stringify(twins)); } catch { /* storage unavailable */ } }, [twins]);
+  useEffect(() => { if (!activeTwinId || !profile) return; setTwins(current => current.map(t => t.id === activeTwinId ? { ...t, name: profile.name, profile, messages, people, selected, chat, fileName } : t)); }, [activeTwinId, profile, messages, people, selected, chat, fileName]);
+  function openTwin(twin: SavedTwin) { setActiveTwinId(twin.id); setMessages(twin.messages); setPeople(twin.people); setSelected(twin.selected); setProfile(twin.profile); setChat(twin.chat); setFileName(twin.fileName); setDraft(""); setError(""); setStage("chat"); setAiMode("ai"); }
+  function startNewTwin() { setActiveTwinId(null); setMessages([]); setPeople([]); setSelected(""); setProfile(null); setChat([]); setFileName(""); setDraft(""); setError(""); setStage("import"); }
+  function deleteTwin(id: string) { setTwins(current => current.filter(t => t.id !== id)); if (activeTwinId === id) startNewTwin(); }
 
   async function importZip(file?: File) {
     if (!file) return;
@@ -68,7 +76,9 @@ export default function App() {
       if (parsed.length < 2) throw new Error("I found a text file, but couldn't recognise its WhatsApp message format. Upload the original WhatsApp chat export ZIP, not a renamed or extracted file.");
       const names = [...new Set(parsed.map(m=>m.sender))];
       if (names.length < 2) throw new Error("I found only one participant. The export needs messages from at least two people.");
-      setMessages(parsed); setPeople(names); setSelected(names[1]); setProfile(profileFor(names[1],parsed)); setChat([]); setStage("chat");
+      const nextProfile = profileFor(names[1], parsed);
+      const twin: SavedTwin = { id: crypto.randomUUID(), name: nextProfile.name, profile: nextProfile, messages: parsed, people: names, selected: names[1], chat: [], fileName: file.name };
+      setTwins(current => [twin, ...current]); setActiveTwinId(twin.id); setMessages(parsed); setPeople(names); setSelected(names[1]); setProfile(nextProfile); setChat([]); setStage("chat");
     } catch(e) { setError(e instanceof Error ? e.message : "Couldn't read that ZIP file."); }
     finally { setBusy(false); }
   }
@@ -91,8 +101,9 @@ export default function App() {
     <aside className="sidebar">
       <a className="brand" href="#"><span className="brand-icon"><MessageCircle size={19}/></span><span>chat<span className="brand-accent">twin</span></span><span className="beta">BETA</span></a>
       <div className="side-label">WORKSPACE</div>
-      <button className={stage==="import"?"nav-item active":"nav-item"} onClick={()=>setStage("import")}><Plus size={17}/> New twin</button>
-      <button className={stage==="chat"?"nav-item active":"nav-item"} onClick={()=>messages.length&&setStage("chat")}><MessageCircle size={17}/> Your conversations</button>
+      <button className={stage==="import"?"nav-item active":"nav-item"} onClick={startNewTwin}><Plus size={17}/> New twin</button>
+      <div className="side-label">YOUR TWINS ({twins.length})</div>
+      <div className="twin-list">{twins.map(t=><div className={"twin-entry "+(activeTwinId===t.id?"active":"")} key={t.id}><button className="twin-open" onClick={()=>openTwin(t)}><MessageCircle size={15}/><span>{t.name}</span></button><button className="twin-delete" title={"Delete "+t.name} onClick={()=>deleteTwin(t.id)}>×</button></div>)}</div>
       <div className="side-bottom"><div className="privacy-mini"><ShieldCheck size={16}/><div><b>Your chats stay yours</b><span>Private by design</span></div></div><div className="user-mini"><div className="avatar">C</div><div><b>Personal workspace</b><span>Free plan</span></div><ChevronDown size={15}/></div></div>
     </aside>
     <main className="main">
@@ -111,7 +122,7 @@ export default function App() {
         <div className="steps"><div><span>01</span><b>Upload</b><small>Choose your chat export</small></div><i/><div><span>02</span><b>Understand</b><small>Build a communication profile</small></div><i/><div><span>03</span><b>Connect</b><small>Start a simulated chat</small></div></div>
         <div className="notice"><ShieldCheck size={17}/><p><b>A note on privacy and identity.</b> Only import conversations you have permission to use. When you send a message, relevant imported chat excerpts and your prompt are sent to Google Gemini to generate a reply. ChatTwin creates an AI simulation, not the actual person. Never use it to deceive anyone.</p></div>
       </section> : <section className="chat-layout">
-        <div className="chat-head"><div><div className="eyebrow"><WandSparkles size={13}/> YOUR CHAT TWIN</div><h1>Say hello to <span>{profile?.name}</span></h1><p>A style-based AI simulation built from {profile?.messages.toLocaleString()} messages.</p></div><button className="ghost-btn" onClick={()=>{setStage("import");setChat([])}}><Plus size={15}/> New twin</button></div>
+        <div className="chat-head"><div><div className="eyebrow"><WandSparkles size={13}/> YOUR CHAT TWIN</div><h1>Say hello to <span>{profile?.name}</span></h1><p>A style-based AI simulation built from {profile?.messages.toLocaleString()} messages.</p></div><button className="ghost-btn" onClick={startNewTwin}><Plus size={15}/> New twin</button></div>
         <div className="chat-grid">
           <div className="conversation">
             <div className="conversation-top"><div className="person"><div className="person-avatar"><UserRound size={19}/></div><div><b>{profile?.name}</b><span><span className="online-dot"/> AI simulation</span></div></div><span className="sim-tag">SIMULATED CHAT</span></div>
