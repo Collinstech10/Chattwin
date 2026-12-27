@@ -8,7 +8,7 @@ type ChatMessage = { role: "user" | "assistant"; text: string };
 
 const LINE = /^\u200e?\[?(\d{1,4}[./-]\d{1,2}[./-]\d{2,4}),?\s+(\d{1,2}:\d{2}(?::\d{2})?(?:\s?[ap]\.?m\.?)?)\]?\s*(?:[-–—]\s*)?([^:]+):\s?([\s\S]*)$/i;
 const EMOJI = /[\p{Extended_Pictographic}]/gu;
-const STOP = new Set(["the","and","you","that","this","for","are","was","but","with","have","your","what","how","just","not","can","will","get","all","I'm","it's","me","my","to","of","in","a","is","on","it","be","we","do","so","if","at","as","or","i"]);
+const STOP = new Set(["the","and","you","that","this","for","are","was","but","with","have","your","what","how","just","not","can","will","get","all","I'm","it's","me","my","to","of","in","a","is","on","it","be","we","do","so","if","at","as","or","i","omitted","sticker","image","video","audio","document","attached","gif"]);
 
 function parseChat(raw: string): Message[] {
   const out: Message[] = [];
@@ -104,11 +104,11 @@ export default function App() {
           <div className="upload-icon"><FileArchive size={24}/></div><h2>Bring a conversation to life</h2><p>Upload a WhatsApp chat export (.zip). We'll identify the participants and learn patterns like tone, phrases and emoji habits.</p>
           <button className="upload-button" onClick={()=>fileRef.current?.click()} disabled={busy}>{busy?<LoaderCircle className="spin" size={17}/>:<Upload size={17}/>} {busy?"Reading conversation...":"Choose WhatsApp ZIP"}</button>
           <input ref={fileRef} type="file" accept=".zip,application/zip" hidden onChange={e=>importZip(e.target.files?.[0])}/>
-          <div className="upload-foot"><span><LockKeyhole size={12}/> Processed in this browser</span><span>ZIP · WhatsApp export</span></div>
+          <div className="upload-foot"><span><LockKeyhole size={12}/> ZIP is read in your browser</span><span>Chat excerpts go to Gemini when you send a message</span></div>
           {error&&<div className="error">{error}</div>}
         </div>
         <div className="steps"><div><span>01</span><b>Upload</b><small>Choose your chat export</small></div><i/><div><span>02</span><b>Understand</b><small>Build a communication profile</small></div><i/><div><span>03</span><b>Connect</b><small>Start a simulated chat</small></div></div>
-        <div className="notice"><ShieldCheck size={17}/><p><b>A note on privacy and identity.</b> Only import conversations you have permission to use. ChatTwin creates an AI simulation, not the actual person. It should never be used to deceive anyone.</p></div>
+        <div className="notice"><ShieldCheck size={17}/><p><b>A note on privacy and identity.</b> Only import conversations you have permission to use. When you send a message, relevant imported chat excerpts and your prompt are sent to Google Gemini to generate a reply. ChatTwin creates an AI simulation, not the actual person. Never use it to deceive anyone.</p></div>
       </section> : <section className="chat-layout">
         <div className="chat-head"><div><div className="eyebrow"><WandSparkles size={13}/> YOUR CHAT TWIN</div><h1>Say hello to <span>{profile?.name}</span></h1><p>A style-based AI simulation built from {profile?.messages.toLocaleString()} messages.</p></div><button className="ghost-btn" onClick={()=>{setStage("import");setChat([])}}><Plus size={15}/> New twin</button></div>
         <div className="chat-grid">
