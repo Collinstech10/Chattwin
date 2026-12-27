@@ -90,10 +90,15 @@ export default function App() {
     const next = [...chat,{role:"user" as const,text}]; setChat(next); setDraft(""); setBusy(true);
     try {
       const res = await fetch("/api/chat",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({message:text,profile,history:chat.slice(-12),trainingMessages:messages.slice(-180).filter(m=>m.text && !/^<(?:media omitted|sticker omitted)>$/i.test(m.text.trim()) && !/^(?:image omitted|video omitted|audio omitted|document omitted|sticker omitted)$/i.test(m.text.trim())).map(m=>({speaker:m.sender===selected?"twin":"conversation partner",text:m.text.slice(0,500)}))})});
-      if (res.ok) { const data = await res.json(); setChat([...next,{role:"assistant",text:data.reply}]); setAiMode("ai"); }
-      else throw new Error("AI endpoint unavailable");
-    } catch {
-      setChat([...next,{role:"assistant",text:"I couldn't reach the AI service just now. Please try again in a moment."}]);
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.reply) { setChat([...next,{role:"assistant",text:data.reply}]); setAiMode("ai"); }
+      else {
+        const reason = data.code === "MISSING_API_KEY" ? "Gemini API key is missing from the production environment." : data.code === "PROVIDER_ERROR" ? `Gemini returned an error (${data.status || "unknown"}). Check the API key, model access, and quota in Google AI Studio.` : data.code === "EMPTY_REPLY" ? "Gemini returned an empty response. Please try again." : "The AI service returned an unexpected error. Please try again.";
+        throw new Error(reason);
+      }
+    } catch (e) {
+      const reason = e instanceof Error ? e.message : "The AI service is temporarily unavailable.";
+      setChat([...next,{role:"assistant",text:reason}]);
       setAiMode("error");
     } finally { setBusy(false); }
   }
@@ -122,14 +127,14 @@ export default function App() {
         <div className="steps"><div><span>01</span><b>Upload</b><small>Choose your chat export</small></div><i/><div><span>02</span><b>Understand</b><small>Build a communication profile</small></div><i/><div><span>03</span><b>Connect</b><small>Start a simulated chat</small></div></div>
         <div className="notice"><ShieldCheck size={17}/><p><b>A note on privacy and identity.</b> Only import conversations you have permission to use. When you send a message, relevant imported chat excerpts and your prompt are sent to Google Gemini to generate a reply. ChatTwin creates an AI simulation, not the actual person. Never use it to deceive anyone.</p></div>
       </section> : <section className="chat-layout">
-        <div className="chat-head"><div><div className="eyebrow"><WandSparkles size={13}/> YOUR CHAT TWIN</div><h1>Say hello to <span>{profile?.name}</span></h1><p>A style-based AI simulation built from {profile?.messages.toLocaleString()} messages.</p></div><button className="ghost-btn" onClick={startNewTwin}><Plus size={15}/> New twin</button></div>
+        <div className="chat-head"><div><div className="eyebrow"><WandSparkles size={13}/> YOUR CHAT TWIN</div><h1>Say hello to <span>{profile?.name}</span></h1><p>Texting style learned from {profile?.messages.toLocaleString()} messages.</p></div><button className="ghost-btn" onClick={startNewTwin}><Plus size={15}/> New twin</button></div>
         <div className="chat-grid">
           <div className="conversation">
-            <div className="conversation-top"><div className="person"><div className="person-avatar"><UserRound size={19}/></div><div><b>{profile?.name}</b><span><span className="online-dot"/> AI simulation</span></div></div><span className="sim-tag">SIMULATED CHAT</span></div>
+            <div className="conversation-top"><div className="person"><div className="person-avatar"><UserRound size={19}/></div><div><b>{profile?.name}</b><span><span className="online-dot"/> Chat twin</span></div></div><span className="sim-tag">STYLE MATCH</span></div>
             <div className="messages">
-              <div className="day-pill">Today · Simulation</div>
+              <div className="day-pill">Today</div>
               {chat.length===0&&<div className="empty-chat"><div className="empty-orb"><Heart size={23}/></div><h3>Your conversation starts here.</h3><p>Send a message and see how this chat twin responds based on the imported conversation patterns.</p><div className="suggestions">{["Hey, how was your day?","I miss you 🥺","What are you doing?"].map(s=><button key={s} onClick={()=>setDraft(s)}>{s}</button>)}</div></div>}
-              {chat.map((m,i)=><div className={"message-row "+(m.role==="user"?"mine":"theirs")} key={i}>{m.role==="assistant"&&<div className="tiny-avatar"><UserRound size={13}/></div>}<div className="bubble">{m.text}<small>{m.role==="assistant"?"AI simulation":"You"} · now</small></div></div>)}
+              {chat.map((m,i)=><div className={"message-row "+(m.role==="user"?"mine":"theirs")} key={i}>{m.role==="assistant"&&<div className="tiny-avatar"><UserRound size={13}/></div>}<div className="bubble">{m.text}<small>{m.role==="assistant"?"Chat twin":"You"} · now</small></div></div>)}
               {busy&&<div className="message-row theirs"><div className="tiny-avatar"><AudioLines size={13}/></div><div className="typing"><i/><i/><i/></div></div>}
             </div>
             <div className="composer"><input value={draft} onChange={e=>setDraft(e.target.value)} onKeyDown={e=>e.key==="Enter"&&send()} placeholder={"Message "+(profile?.name||"your twin")+"..."} /><button onClick={send} disabled={!draft.trim()||busy}><ArrowUp size={19}/></button></div>
